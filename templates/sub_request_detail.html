@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+
+{% block breadcrumb %}
+  <span class="sep">/</span>
+  <a href="{{ url_for('requests_list') }}">Requests</a>
+  {% if parent %}
+  <span class="sep">/</span>
+  <a href="{{ url_for('request_detail', request_id=parent.request_id) }}">
+    {{ parent.request_id | truncate_id }}
+  </a>
+  {% endif %}
+  <span class="sep">/</span>
+  <span class="current">{{ sub.sub_request_id | truncate_id }}</span>
+{% endblock %}
+
+{% block content %}
+
+<!-- Page header -->
+<div class="page-header flex-row" style="justify-content:space-between;align-items:flex-start">
+  <div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+      <div style="background:var(--accent-glow);border:1px solid rgba(59,130,246,0.25);border-radius:8px;padding:8px;display:flex">
+        <i data-feather="{{ sub.type_icon }}" style="width:20px;height:20px;color:var(--accent)"></i>
+      </div>
+      <div>
+        <div style="font-family:var(--mono);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-3)">
+          {{ sub.request_type }}
+        </div>
+        <h1 style="font-family:var(--mono);font-size:20px;letter-spacing:-0.5px;margin-top:1px">
+          {{ sub.sub_request_id | truncate_id }}
+        </h1>
+      </div>
+    </div>
+    <div class="subtitle">{{ sub.sub_request_id }}</div>
+  </div>
+  <span class="badge {{ sub.status_class }}" style="font-size:12px;padding:6px 14px">
+    <span class="dot"></span>{{ sub.status }}
+  </span>
+</div>
+
+{% if sub.error_message %}
+<div class="alert alert-error fade-up">
+  <i data-feather="alert-circle"></i>
+  <div><strong>Error:</strong> {{ sub.error_message }}</div>
+</div>
+{% endif %}
+
+<!-- Main content grid -->
+<div class="grid-2 fade-up fade-up-1" style="margin-bottom:20px">
+
+  <!-- Left: info + extracted fields -->
+  <div class="gap-stack">
+
+    <!-- Core info -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i data-feather="info"></i> Sub-Request Info</div>
+      </div>
+      <div class="card-body">
+        <div class="kv-grid">
+          <div class="kv-item">
+            <div class="kv-label">Request Type</div>
+            <div class="kv-value">
+              <span class="badge status-classified">{{ sub.request_type }}</span>
+            </div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-label">Employee ID</div>
+            <div class="kv-value mono">{{ sub.employee_id or '—' }}</div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-label">Employee Token</div>
+            <div class="kv-value mono text-dim">{{ sub.employee_token or '—' }}</div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-label">Source</div>
+            <div class="kv-value mono">{{ sub.source or '—' }}</div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-label">Confidence</div>
+            <div class="kv-value">
+              {% if sub.confidence %}
+              <div style="display:flex;align-items:center;gap:8px">
+                <div style="flex:1;height:4px;background:var(--border);border-radius:2px;max-width:100px">
+                  <div style="width:{{ (sub.confidence * 100) | int }}%;height:100%;background:var(--green);border-radius:2px"></div>
+                </div>
+                <span class="mono" style="font-size:11px;color:var(--green)">
+                  {{ "%.0f" | format(sub.confidence * 100) }}%
+                </span>
+              </div>
+              {% else %}—{% endif %}
+            </div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-label">Workflow Exec ID</div>
+            <div class="kv-value mono text-sm">{{ sub.workflow_exec_id or 'Not started' }}</div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-label">Current Node</div>
+            <div class="kv-value mono">{{ sub.current_node or '—' }}</div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-label">Created</div>
+            <div class="kv-value mono text-sm">{{ sub.created_fmt }}</div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-label">Last Updated</div>
+            <div class="kv-value mono text-sm">{{ sub.updated_fmt }}</div>
+          </div>
+          {% if sub.completed_fmt %}
+          <div class="kv-item">
+            <div class="kv-label">Completed At</div>
+            <div class="kv-value mono text-sm" style="color:var(--green)">{{ sub.completed_fmt }}</div>
+          </div>
+          {% endif %}
+        </div>
+
+        {% if parent %}
+        <div class="mt-16" style="padding-top:14px;border-top:1px solid var(--border)">
+          <div class="kv-label" style="margin-bottom:8px">Parent Email Request</div>
+          <a href="{{ url_for('request_detail', request_id=parent.request_id) }}"
+             style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-3);border:1px solid var(--border);border-radius:var(--radius);text-decoration:none;transition:border-color 0.15s"
+             onmouseover="this.style.borderColor='var(--accent)'"
+             onmouseout="this.style.borderColor='var(--border)'">
+            <i data-feather="mail" style="width:14px;height:14px;color:var(--accent)"></i>
+            <div>
+              <div class="mono" style="font-size:11px;color:var(--accent)">{{ parent.request_id | truncate_id }}</div>
+              <div style="font-size:11px;color:var(--text-2);margin-top:1px">{{ parent.subject or '(no subject)' }}</div>
+            </div>
+            <span class="badge {{ parent.status_class }}" style="margin-left:auto">{{ parent.status }}</span>
+          </a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Extracted fields -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i data-feather="database"></i> Extracted Fields</div>
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text-3)">
+          from Bedrock classification
+        </span>
+      </div>
+      <div class="card-body">
+        {% if sub.extracted_fields_display %}
+        <div class="kv-grid">
+          {% for key, val in sub.extracted_fields_display.items() %}
+          <div class="kv-item">
+            <div class="kv-label">{{ key | replace('_', ' ') }}</div>
+            <div class="kv-value">{{ val }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding:20px 0">
+          <i data-feather="database"></i>
+          <p style="font-size:12px">No extracted fields yet.<br>
+          <span style="color:var(--text-3)">Populated after Bedrock classification.</span></p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Right: workflow progress -->
+  <div class="card" style="align-self:start">
+    <div class="card-header">
+      <div class="card-title"><i data-feather="git-merge"></i> Workflow Progress</div>
+    </div>
+    <div class="card-body">
+      <div class="section-label" style="margin-bottom:16px">
+        {{ sub.request_type | replace('_',' ') | title }}
+      </div>
+
+      <div class="wf-steps">
+        {% set found_current = namespace(val=False) %}
+        {% for step in workflow_steps %}
+        {% set step_key = step | lower | replace(' ', '_') %}
+
+        {% if current_node and step_key == current_node | lower | replace(' ', '_') %}
+          {% set found_current.val = True %}
+          <div class="wf-step current">
+            <div class="wf-node-dot"></div>
+            <span class="wf-step-label">{{ step }}</span>
+            <span style="margin-left:auto;font-family:var(--mono);font-size:9px;color:var(--accent)">ACTIVE</span>
+          </div>
+        {% elif not found_current.val %}
+          <div class="wf-step done">
+            <div class="wf-node-dot"></div>
+            <span class="wf-step-label">{{ step }}</span>
+            <i data-feather="check" style="width:12px;height:12px;color:var(--green);margin-left:auto"></i>
+          </div>
+        {% else %}
+          <div class="wf-step pending">
+            <div class="wf-node-dot"></div>
+            <span class="wf-step-label">{{ step }}</span>
+          </div>
+        {% endif %}
+
+        {% if not loop.last %}
+        <div style="width:1px;height:10px;background:var(--border);margin-left:16px"></div>
+        {% endif %}
+        {% endfor %}
+
+        {% if not current_node %}
+        {% for step in workflow_steps %}
+        <div class="wf-step pending">
+          <div class="wf-node-dot"></div>
+          <span class="wf-step-label">{{ step }}</span>
+        </div>
+        {% if not loop.last %}
+        <div style="width:1px;height:10px;background:var(--border);margin-left:16px"></div>
+        {% endif %}
+        {% endfor %}
+        {% endif %}
+      </div>
+
+      {% if sub.status == 'COMPLETED' %}
+      <div style="margin-top:16px;padding:10px 12px;background:var(--green-bg);border:1px solid rgba(16,185,129,0.2);border-radius:var(--radius);display:flex;align-items:center;gap:8px">
+        <i data-feather="check-circle" style="width:14px;height:14px;color:var(--green)"></i>
+        <span style="font-size:12px;color:var(--green)">Workflow completed successfully</span>
+      </div>
+      {% elif sub.status == 'FAILED' %}
+      <div style="margin-top:16px;padding:10px 12px;background:var(--red-bg);border:1px solid rgba(239,68,68,0.2);border-radius:var(--radius);display:flex;align-items:center;gap:8px">
+        <i data-feather="x-circle" style="width:14px;height:14px;color:var(--red)"></i>
+        <span style="font-size:12px;color:var(--red)">Workflow failed</span>
+      </div>
+      {% elif sub.status == 'NEEDS_REVIEW' %}
+      <div style="margin-top:16px;padding:10px 12px;background:var(--orange-bg);border:1px solid rgba(249,115,22,0.2);border-radius:var(--radius);display:flex;align-items:center;gap:8px">
+        <i data-feather="eye" style="width:14px;height:14px;color:var(--orange)"></i>
+        <span style="font-size:12px;color:var(--orange)">Awaiting manual review</span>
+      </div>
+      {% endif %}
+
+      {% if sub.reviewer_notes %}
+      <div class="mt-16">
+        <div class="kv-label" style="margin-bottom:6px">Reviewer Notes</div>
+        <div class="code-block" style="white-space:pre-wrap;font-size:11px">{{ sub.reviewer_notes }}</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+<!-- Timeline -->
+<div class="card fade-up fade-up-2">
+  <div class="card-header">
+    <div class="card-title"><i data-feather="clock"></i> Activity Timeline</div>
+    <span style="font-family:var(--mono);font-size:11px;color:var(--text-3)">
+      {{ logs | length }} event{% if logs | length != 1 %}s{% endif %}
+    </span>
+  </div>
+  <div class="card-body">
+    {% if logs %}
+    <div class="timeline">
+      {% for entry in logs %}
+      {% set is_last = loop.last %}
+      <div class="tl-item">
+        <div class="tl-left">
+          <div class="tl-dot
+            {% if entry.stage == 'COMPLETED' %}success
+            {% elif entry.stage == 'FAILED' or entry.has_error %}error
+            {% elif entry.stage == 'NEEDS_REVIEW' %}warn
+            {% elif is_last %}active
+            {% else %}info{% endif %}">
+          </div>
+          {% if not is_last %}<div class="tl-line"></div>{% endif %}
+        </div>
+        <div class="tl-content">
+          <div class="tl-header">
+            <span class="tl-stage">{{ entry.stage }}</span>
+            <span class="tl-time">{{ entry.ts_fmt }}</span>
+          </div>
+          {% if entry.node_name %}
+          <div style="font-family:var(--mono);font-size:10px;color:var(--accent);margin-bottom:3px">
+            ⬡ {{ entry.node_name }}
+          </div>
+          {% endif %}
+          {% if entry.message %}
+          <div class="tl-message">{{ entry.message }}</div>
+          {% endif %}
+          <div class="tl-meta">
+            {% if entry.actor %}
+            <span class="tl-meta-item"><i data-feather="cpu"></i> {{ entry.actor }}</span>
+            {% endif %}
+            {% if entry.duration_ms %}
+            <span class="tl-meta-item"><i data-feather="clock"></i> {{ entry.duration_ms }}ms</span>
+            {% endif %}
+            {% if entry.status_from and entry.status_to and entry.status_from != entry.status_to %}
+            <span class="tl-meta-item">
+              <span style="color:var(--text-3)">{{ entry.status_from }}</span>
+              <i data-feather="arrow-right"></i>
+              <span style="color:var(--text)">{{ entry.status_to }}</span>
+            </span>
+            {% endif %}
+            {% if entry.error_code %}
+            <span class="tl-error-badge">{{ entry.error_code }}</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding:30px 0">
+      <i data-feather="clock"></i>
+      <p>No log entries for this sub-request yet.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>feather.replace();</script>
+{% endblock %}

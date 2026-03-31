@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+
+{% block breadcrumb %}
+  <span class="sep">/</span>
+  <a href="{{ url_for('requests_list') }}">Requests</a>
+  <span class="sep">/</span>
+  <span class="current">{{ req.request_id | truncate_id }}</span>
+{% endblock %}
+
+{% block content %}
+
+<!-- Page header -->
+<div class="page-header flex-row" style="justify-content:space-between;align-items:flex-start">
+  <div>
+    <h1 style="font-family:var(--mono);font-size:22px;letter-spacing:-0.5px">
+      {{ req.request_id | truncate_id }}
+      <span style="color:var(--text-3);font-size:14px;font-weight:400"> / {{ req.request_id }}</span>
+    </h1>
+    <div class="subtitle" style="margin-top:6px">{{ req.subject or '(no subject)' }}</div>
+  </div>
+  <span class="badge {{ req.status_class }}" style="font-size:12px;padding:6px 14px">
+    <span class="dot"></span>{{ req.status }}
+  </span>
+</div>
+
+{% if req.error_message %}
+<div class="alert alert-error fade-up">
+  <i data-feather="alert-circle"></i>
+  <div><strong>Error:</strong> {{ req.error_message }}</div>
+</div>
+{% endif %}
+
+<!-- Pipeline stepper -->
+<div class="card fade-up fade-up-1" style="margin-bottom:20px">
+  <div class="card-header">
+    <div class="card-title"><i data-feather="git-branch"></i> Pipeline Progress</div>
+  </div>
+  <div class="card-body">
+    <div class="pipeline">
+      {% for status_key, label, icon in pipeline_steps %}
+      {% set is_done    = status_key in completed_steps and status_key != current_status %}
+      {% set is_current = status_key == current_status %}
+      {% set is_failed  = req.status == 'FAILED' and status_key == current_status %}
+      <div class="pipeline-step {% if is_done %}done{% elif is_current %}{% if is_failed %}failed{% else %}current{% endif %}{% endif %}"
+           style="width:90px">
+        <div class="step-circle">
+          <i data-feather="{{ icon }}"></i>
+        </div>
+        <div class="step-label">{{ label }}</div>
+      </div>
+      {% if not loop.last %}
+      <div class="pipeline-connector {% if status_key in completed_steps %}done{% endif %}"></div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Metadata + sub-requests -->
+<div class="grid-2 fade-up fade-up-2" style="margin-bottom:20px">
+
+  <!-- Email metadata -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i data-feather="info"></i> Email Metadata</div>
+    </div>
+    <div class="card-body">
+      <div class="kv-grid">
+        <div class="kv-item">
+          <div class="kv-label">From</div>
+          <div class="kv-value">{{ req.from_address or '—' }}</div>
+        </div>
+        <div class="kv-item">
+          <div class="kv-label">To</div>
+          <div class="kv-value">{{ req.to_address or '—' }}</div>
+        </div>
+        <div class="kv-item">
+          <div class="kv-label">Account</div>
+          <div class="kv-value mono">{{ req.account or '—' }}</div>
+        </div>
+        <div class="kv-item">
+          <div class="kv-label">Mailbox</div>
+          <div class="kv-value mono">{{ req.mailbox or '—' }}</div>
+        </div>
+        <div class="kv-item">
+          <div class="kv-label">Ingested At</div>
+          <div class="kv-value mono">{{ req.ingested_fmt }}</div>
+        </div>
+        <div class="kv-item">
+          <div class="kv-label">Last Updated</div>
+          <div class="kv-value mono">{{ req.updated_fmt }}</div>
+        </div>
+        <div class="kv-item">
+          <div class="kv-label">Date Header</div>
+          <div class="kv-value mono text-sm">{{ req.date_header or '—' }}</div>
+        </div>
+        <div class="kv-item">
+          <div class="kv-label">IMAP UID</div>
+          <div class="kv-value mono">{{ req.uid or '—' }}</div>
+        </div>
+      </div>
+
+      {% if req.raw_s3_uri %}
+      <div class="mt-16">
+        <div class="kv-label">Raw S3 URI</div>
+        <div class="code-block" style="font-size:10px;margin-top:6px">{{ req.raw_s3_uri }}</div>
+      </div>
+      {% endif %}
+
+      {% if req.masked_s3_uri %}
+      <div class="mt-8">
+        <div class="kv-label">Masked S3 URI</div>
+        <div class="code-block" style="font-size:10px;margin-top:6px">{{ req.masked_s3_uri }}</div>
+      </div>
+      {% endif %}
+
+      {% if req.attachments %}
+      <div class="mt-16">
+        <div class="kv-label" style="margin-bottom:8px">Attachments ({{ req.attach_count }})</div>
+        {% for att in req.attachments %}
+        <span class="attachment-chip">
+          <i data-feather="paperclip"></i>
+          {{ att.filename }}
+          <span style="color:var(--text-3)">({{ att.content_type }})</span>
+        </span>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Sub-requests -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i data-feather="layers"></i> Sub-Requests ({{ sub_requests | length }})</div>
+    </div>
+    <div class="card-body">
+      {% if sub_requests %}
+      <div class="gap-stack">
+        {% for sub in sub_requests %}
+        <a href="{{ url_for('sub_request_detail', sub_request_id=sub.sub_request_id) }}"
+           class="sub-card">
+          <div class="sub-icon">
+            <i data-feather="{{ sub.type_icon }}"></i>
+          </div>
+          <div class="sub-info">
+            <div class="sub-type">{{ sub.request_type }}</div>
+            <div class="sub-id">{{ sub.sub_request_id | truncate_id }}</div>
+            <div class="sub-employee">
+              {% if sub.employee_id %}Emp: {{ sub.employee_id }}
+              {% elif sub.employee_token %}Token: {{ sub.employee_token }}
+              {% else %}Employee not yet resolved{% endif %}
+            </div>
+          </div>
+          <div style="flex-shrink:0;text-align:right">
+            <span class="badge {{ sub.status_class }}">
+              <span class="dot"></span>{{ sub.status }}
+            </span>
+            <div class="mono" style="font-size:9px;color:var(--text-3);margin-top:4px">
+              {{ sub.time_ago }}
+            </div>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state" style="padding:30px 0">
+        <i data-feather="layers"></i>
+        <p>No sub-requests yet.<br>
+        <span style="font-size:11px;color:var(--text-3)">Appears after Bedrock classification.</span></p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+<!-- Timeline -->
+<div class="card fade-up fade-up-3">
+  <div class="card-header">
+    <div class="card-title"><i data-feather="clock"></i> Request Timeline</div>
+    <span style="font-family:var(--mono);font-size:11px;color:var(--text-3)">
+      {{ logs | length }} event{% if logs | length != 1 %}s{% endif %}
+    </span>
+  </div>
+  <div class="card-body" id="timeline-container">
+    {% if logs %}
+    <div class="timeline">
+      {% for entry in logs %}
+      {% set is_last = loop.last %}
+      <div class="tl-item">
+        <div class="tl-left">
+          <div class="tl-dot
+            {% if entry.stage == 'COMPLETED' %}success
+            {% elif entry.stage == 'FAILED' %}error
+            {% elif entry.has_error %}error
+            {% elif is_last %}active
+            {% elif entry.stage in ['INGESTED','PII_MASKED','CLASSIFIED'] %}info
+            {% else %}info{% endif %}">
+          </div>
+          {% if not is_last %}<div class="tl-line"></div>{% endif %}
+        </div>
+        <div class="tl-content">
+          <div class="tl-header">
+            <span class="tl-stage">{{ entry.stage }}</span>
+            <span class="tl-time">{{ entry.ts_fmt }}</span>
+          </div>
+          {% if entry.message %}
+          <div class="tl-message">{{ entry.message }}</div>
+          {% endif %}
+          <div class="tl-meta">
+            {% if entry.actor %}
+            <span class="tl-meta-item"><i data-feather="cpu"></i> {{ entry.actor }}</span>
+            {% endif %}
+            {% if entry.duration_ms %}
+            <span class="tl-meta-item"><i data-feather="clock"></i> {{ entry.duration_ms }}ms</span>
+            {% endif %}
+            {% if entry.status_from and entry.status_to %}
+            <span class="tl-meta-item">
+              <span style="color:var(--text-3)">{{ entry.status_from }}</span>
+              <i data-feather="arrow-right"></i>
+              <span style="color:var(--text)">{{ entry.status_to }}</span>
+            </span>
+            {% endif %}
+            {% if entry.error_code %}
+            <span class="tl-error-badge">{{ entry.error_code }}</span>
+            {% endif %}
+            {% if entry.payload_ref %}
+            <span class="tl-meta-item" title="{{ entry.payload_ref }}">
+              <i data-feather="database"></i> S3 ref stored
+            </span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding:30px 0">
+      <i data-feather="clock"></i>
+      <p>No log entries yet.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+feather.replace();
+</script>
+{% endblock %}

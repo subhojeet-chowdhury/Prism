@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block breadcrumb %}
+  <span class="sep">/</span>
+  <a href="{{ url_for('requests_list') }}">Requests</a>
+  {% if status_filter != 'ALL' %}
+  <span class="sep">/</span>
+  <span class="current">{{ status_filter }}</span>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>All Requests</h1>
+  <div class="subtitle">// {{ requests | length }} shown · filter by pipeline stage</div>
+</div>
+
+<!-- Filter bar -->
+<div class="filter-bar">
+  <span class="filter-label">Status</span>
+  {% for s in status_options %}
+  <a href="{{ url_for('requests_list', status=s) }}"
+     class="filter-btn {% if s == status_filter %}active{% endif %}">
+    {{ s }}
+  </a>
+  {% endfor %}
+</div>
+
+<!-- Table -->
+<div class="card fade-up">
+  <div class="card-header">
+    <div class="card-title">
+      <i data-feather="mail"></i>
+      Email Requests
+    </div>
+    <span style="font-family:var(--mono);font-size:11px;color:var(--text-3)">
+      {{ requests | length }} records
+    </span>
+  </div>
+
+  {% if requests %}
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Request ID</th>
+        <th>Subject</th>
+        <th>From</th>
+        <th>Status</th>
+        <th>Sub-Reqs</th>
+        <th>Attachments</th>
+        <th>Ingested</th>
+        <th>Updated</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for req in requests %}
+      <tr onclick="window.location='{{ url_for('request_detail', request_id=req.request_id) }}'">
+        <td>
+          <span class="mono" style="color:var(--accent);font-weight:600">
+            {{ req.request_id | truncate_id }}
+          </span>
+          <div class="mono" style="color:var(--text-3);font-size:9px;margin-top:2px">
+            {{ req.request_id }}
+          </div>
+        </td>
+        <td>
+          <div class="subject-cell">{{ req.subject or '(no subject)' }}</div>
+        </td>
+        <td class="from-cell">{{ req.from_address or '—' }}</td>
+        <td>
+          <span class="badge {{ req.status_class }}">
+            <span class="dot"></span>{{ req.status }}
+          </span>
+          {% if req.error_message %}
+          <div style="font-size:10px;color:var(--red);margin-top:3px;font-family:var(--mono)">
+            {{ req.error_message[:40] }}…
+          </div>
+          {% endif %}
+        </td>
+        <td class="mono" style="text-align:center">
+          {% if req.sub_count > 0 %}
+          <span style="background:var(--accent-glow);color:var(--accent);padding:2px 8px;border-radius:999px;font-size:11px">
+            {{ req.sub_count }}
+          </span>
+          {% else %}—{% endif %}
+        </td>
+        <td class="mono" style="text-align:center;color:var(--text-3)">{{ req.attach_count }}</td>
+        <td>
+          <div class="mono" style="font-size:11px;color:var(--text-2)">{{ req.time_ago }}</div>
+          <div class="mono" style="font-size:9px;color:var(--text-3);margin-top:1px">{{ req.ingested_fmt }}</div>
+        </td>
+        <td class="mono" style="font-size:11px;color:var(--text-3)">{{ req.updated_fmt }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <!-- Pagination -->
+  <div style="padding:14px 20px;border-top:1px solid var(--border)">
+    <div class="pagination">
+      <span class="mono" style="font-size:11px;color:var(--text-3)">Page {{ page }}</span>
+      {% if next_key %}
+      <a href="{{ url_for('requests_list', status=status_filter, last_key=next_key, page=page+1) }}"
+         class="page-btn">Next →</a>
+      {% else %}
+      <span class="page-btn disabled">Next →</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% else %}
+  <div class="empty-state">
+    <i data-feather="inbox"></i>
+    <p>No requests found{% if status_filter != 'ALL' %} with status <strong>{{ status_filter }}</strong>{% endif %}.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
